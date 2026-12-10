@@ -128,26 +128,35 @@ class Store:
     def __init__(self, path: str = "callpilot.db") -> None:
         self.path = path
         self._lock = threading.RLock()
-        self._conn = sqlite3.connect(path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        with self._lock:
-            self._conn.executescript(SCHEMA)
-            self._conn.commit()
+        self._conn: sqlite3.Connection | None = None
 
     # ------------------------------------------------------------------ helpers
+    def _connection(self) -> sqlite3.Connection:
+        """Open and migrate on first use, so importing the app writes nothing."""
+        with self._lock:
+            if self._conn is None:
+                self._conn = sqlite3.connect(self.path, check_same_thread=False)
+                self._conn.row_factory = sqlite3.Row
+                self._conn.executescript(SCHEMA)
+                self._conn.commit()
+            return self._conn
+
     def close(self) -> None:
         with self._lock:
-            self._conn.close()
+            if self._conn is not None:
+                self._conn.close()
+                self._conn = None
 
     def _execute(self, sql: str, params: Iterable[Any] = ()) -> sqlite3.Cursor:
         with self._lock:
-            cur = self._conn.execute(sql, tuple(params))
-            self._conn.commit()
+            conn = self._connection()
+            cur = conn.execute(sql, tuple(params))
+            conn.commit()
             return cur
 
     def _query(self, sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
         with self._lock:
-            return list(self._conn.execute(sql, tuple(params)).fetchall())
+            return list(self._connection().execute(sql, tuple(params)).fetchall())
 
     # ------------------------------------------------------------ reservations
     def reservations_on(self, date: str) -> list[Reservation]:
