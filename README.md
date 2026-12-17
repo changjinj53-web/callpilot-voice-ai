@@ -48,8 +48,11 @@ Caller ──▶ Twilio number ──▶ ConversationRelay ──ws──▶ Cal
 - **Offline simulator brain** — a slot-filling dialogue manager that calls the same tools. Used for
   `LLM_PROVIDER=simulator`, for the scripted demo, and as the runtime fallback.
 - **SMS confirmation** — real Twilio REST when credentials exist, recorded dry run otherwise.
+- **Visitor showcase at `/`** — demo video embed, a real reservation-call dialogue example,
+  the eight tools and the ConversationRelay architecture, so a first-time visitor sees the
+  product without needing the admin view.
 - **Call records** — transcript, outcome, summary, barges-in and events per call, plus a
-  server-rendered dashboard at `/`.
+  server-rendered dashboard at `/admin`.
 - **Guardrails** — the agent can only text the number on the line; it cannot book past 120 days,
   outside service hours, or above the party limit; signatures fail closed when a token is configured.
 - **47 tests** — protocol, tools, capacity maths, provider translation, TwiML, signatures. No network.
@@ -76,7 +79,7 @@ flowchart LR
         TOOLS[[Tool registry]]
         AVAIL[Availability engine]
         DB[(SQLite<br/>reservations · calls · outbox)]
-        DASH["/ dashboard · /api/*"]
+        DASH["/ showcase · /admin dashboard · /api/*"]
     end
 
     subgraph Providers
@@ -241,7 +244,8 @@ for that turn — the caller never hears dead air.
 | `GET` | `/api/reservations?date=YYYY-MM-DD` | Bookings for a date |
 | `GET` | `/api/calls` · `/api/calls/{call_sid}` | Recent calls; one call with transcript + events |
 | `GET` | `/api/outbox` | Texts the agent tried to send |
-| `GET` | `/` | Dashboard: today's tables, recent calls, outbox |
+| `GET` | `/` | Visitor showcase: demo video, call dialogue example, tools overview |
+| `GET` | `/admin` | Dashboard: today's tables, recent calls, outbox |
 
 ```bash
 curl localhost:8000/api/availability?date=2026-12-11\&party_size=4
@@ -318,8 +322,8 @@ Everything runs offline: provider HTTP calls and Twilio SMS are stubbed or recor
 
 1. `pytest` — 47 tests pass with no keys.
 2. `python scripts/simulate_call.py` — hear the reservation flow work end to end.
-3. `python -m app` then `/` — see the booking the call created, the SMS body that was composed,
-   and the call summary.
+3. `python -m app` then `/` (showcase) and `/admin` — see the booking the call created, the SMS
+   body that was composed, and the call summary.
 4. Read the protocol handling in `app/relay.py` and the tool loop in `app/agent/llm.py` for the
    real-time mechanics.
 5. `DEMO_SCRIPT_3MIN.md` — the exact 3-minute video script, including the live-call cold open.

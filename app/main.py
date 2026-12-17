@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import __version__
 from .agent import Brain, SimulatorBrain, build_brain
@@ -18,6 +19,9 @@ from .relay import RelaySession
 from .security import valid_signature
 from .store import Store
 from .twiml import build_connect_twiml, build_error_twiml, build_handoff_twiml
+
+
+SHOWCASE_PATH = Path(__file__).resolve().parent / "static" / "showcase.html"
 
 
 def create_app(
@@ -152,8 +156,14 @@ def create_app(
     async def api_outbox(limit: int = 20) -> dict[str, Any]:
         return {"messages": store.outbox(limit=min(limit, 100))}
 
+    # ------------------------------------------------------ visitor showcase
+    @app.get("/")
+    async def showcase() -> FileResponse:
+        """Visitor-facing first screen: demo video, real call dialogue, tools."""
+        return FileResponse(SHOWCASE_PATH, media_type="text/html; charset=utf-8")
+
     # -------------------------------------------------------------- dashboard
-    @app.get("/", response_class=HTMLResponse)
+    @app.get("/admin", response_class=HTMLResponse)
     async def dashboard() -> str:
         today = datetime.now(ZoneInfo(settings.timezone)).strftime("%Y-%m-%d")
         reservations = store.reservations_on(today)
@@ -196,7 +206,7 @@ def create_app(
 <section><h2>Recent calls</h2><table>
 <tr><th>Time (UTC)</th><th>From</th><th>Outcome</th><th>Summary</th></tr>{call_rows}</table></section>
 <section><h2>Outbound texts</h2><ul>{sms_rows}</ul></section>
-<footer>API: <code>/health</code> · <code>/api/availability?date=YYYY-MM-DD</code> · <code>/api/calls</code> · <code>/twilio/voice</code> (TwiML)</footer>
+<footer><a href="/" style="color:#93c5fd">← CallPilot 소개 페이지</a> · API: <code>/health</code> · <code>/api/availability?date=YYYY-MM-DD</code> · <code>/api/calls</code> · <code>/twilio/voice</code> (TwiML)</footer>
 </div></body></html>"""
 
     @app.get("/favicon.ico")

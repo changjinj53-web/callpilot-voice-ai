@@ -54,8 +54,17 @@ def test_availability_endpoint(client, settings):
     assert bad.status_code == 400
 
 
-def test_dashboard_renders(client):
+def test_showcase_renders(client):
     response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "dSJNeUFiOrI" in response.text
+    assert "실제 AI 예약 통화 대화 예시" in response.text
+    assert "check_availability" in response.text
+
+
+def test_dashboard_renders(client):
+    response = client.get("/admin")
     assert response.status_code == 200
     assert "CallPilot" in response.text
     assert "Today's reservations" in response.text
